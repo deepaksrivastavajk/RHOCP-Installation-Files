@@ -1,0 +1,42 @@
+DNS Setup
+===========
+
+Winsrv		:	192.168.1.100	:	DNS
+
+Bootstrap	:	192.168.1.101	:	Shutdown
+
+server1		:	192.168.1.111	
+server2		:	192.168.1.112	
+server3		:	192.168.1.113		
+
+worker1		:	192.168.1.121	
+worker2		:	192.168.1.132
+
+lblinux		:	192.168.1.151	:	haproxy, apache
+lblinux		:	192.168.1.152	:	api
+lblinux		:	192.168.1.153	:	*
+
+myosp18.redhatocp.lab
+
+Step 1: Start Bootstrap, Master and Worker nodes to attach iso for coreos and set static IP as mentioned in DNS
+
+#nmcli connection show
+#nmcli connection modify "System eth0" ipv4.method manual ipv4.addresses 10.35.151.190/24 ipv4.gateway 10.35.151.1 ipv4.dns 10.35.151.240 +ipv4.dns 8.8.8.8 connection.autoconnect yes
+
+#nmcli connection down "System eth0"
+#nmcli connection up "System eth0"
+
+#ping google.com or gateway
+
+Step2: once machine boot from core OS and configured Static IP then the below command on each node 
+
+sudo coreos-installer install /dev/sda --ignition-url=http://10.35.151.198:8080/dr-ocp4/bootstrap.ign --insecure-ignition --copy-network
+sudo coreos-installer install /dev/sda --ignition-url=http://10.35.151.198:8080/dr-ocp4/master.ign --insecure-ignition --copy-network
+sudo coreos-installer install /dev/sda --ignition-url=http://192.168.1.198:8080/dr-ocp4worker.ign --insecure-ignition --copy-network
+
+Step3: 
+#reboot the Bootstrap, Master and Worker nodes
+and monitor the Bootstrap and cluster progress via below command from proxyserver/helperserver
+
+/root/ocp-binary/openshift-install --dir /root/ocp-install/ wait-for install-complete --log-level=debug
+/root/ocp-binary/openshift-install --dir /root/ocp-install/ wait-for bootstrap-complete --log-level=debug

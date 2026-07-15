@@ -1,0 +1,128 @@
+[root@proxyserver ~]# cat /etc/haproxy/haproxy.cfg
+global
+    log         127.0.0.1 local2
+    pidfile     /var/run/haproxy.pid
+    maxconn     4000
+    daemon
+
+defaults
+    mode                    tcp
+    log                     global
+    option                  tcplog
+    option                  dontlognull
+    retries                 3
+    timeout connect         10s
+    timeout client          1m
+    timeout server          1m
+    timeout check           10s
+
+############################################################
+#                 Production API
+############################################################
+
+listen prod-api
+    bind 10.35.151.197:6443
+    mode tcp
+    balance roundrobin
+    option httpchk GET /readyz HTTP/1.0
+    option log-health-checks
+
+#    server bootstrap bootserver.ocpupi.noidapoc.local:6443 verify none check check-ssl backup
+    server master1 controlplane-1.ocpupi.noidapoc.local:6443 verify none check check-ssl
+    server master2 controlplane-2.ocpupi.noidapoc.local:6443 verify none check check-ssl
+    server master3 controlplane-3.ocpupi.noidapoc.local:6443 verify none check check-ssl
+
+############################################################
+#             Production Machine Config Server
+############################################################
+
+listen prod-mcs
+    bind 10.35.151.197:22623
+    mode tcp
+    balance roundrobin
+
+#    server bootstrap bootserver.ocpupi.noidapoc.local:22623 check backup
+    server master1 controlplane-1.ocpupi.noidapoc.local:22623 check
+    server master2 controlplane-2.ocpupi.noidapoc.local:22623 check
+    server master3 controlplane-3.ocpupi.noidapoc.local:22623 check
+
+############################################################
+#              Production Ingress HTTPS
+############################################################
+
+listen prod-ingress-443
+    bind 10.35.151.196:443
+    mode tcp
+    balance source
+
+    server worker1 workserver-1.ocpupi.noidapoc.local:443 check
+    server worker2 workserver-2.ocpupi.noidapoc.local:443 check
+#    server worker3 workserver-3.ocpupi.noidapoc.local:443 check
+
+############################################################
+#               Production Ingress HTTP
+############################################################
+
+listen prod-ingress-80
+    bind 10.35.151.196:80
+    mode tcp
+    balance source
+
+    server worker1 workserver-1.ocpupi.noidapoc.local:80 check
+    server worker2 workserver-2.ocpupi.noidapoc.local:80 check
+#    server worker3 workserver-3.ocpupi.noidapoc.local:80 check
+
+############################################################
+#                    DR API
+############################################################
+
+listen dr-api
+    bind 10.35.151.218:6443
+    mode tcp
+    balance roundrobin
+    option httpchk GET /readyz HTTP/1.0
+    option log-health-checks
+
+#    server bootstrap dr-bootserver.dr-ocpupi.noidapoc.local:6443 verify none check check-ssl backup
+    server master1 dr-server-1.dr-ocpupi.noidapoc.local:6443 verify none check check-ssl
+    server master2 dr-server-2.dr-ocpupi.noidapoc.local:6443 verify none check check-ssl
+    server master3 dr-server-3.dr-ocpupi.noidapoc.local:6443 verify none check check-ssl
+
+############################################################
+#                DR Machine Config Server
+############################################################
+
+listen dr-mcs
+    bind 10.35.151.218:22623
+    mode tcp
+    balance roundrobin
+
+#    server bootstrap dr-bootserver.dr-ocpupi.noidapoc.local:22623 check backup
+    server master1 dr-server-1.dr-ocpupi.noidapoc.local:22623 check
+    server master2 dr-server-2.dr-ocpupi.noidapoc.local:22623 check
+    server master3 dr-server-3.dr-ocpupi.noidapoc.local:22623 check
+
+############################################################
+#                DR Ingress HTTPS
+############################################################
+
+listen dr-ingress-443
+    bind 10.35.151.217:443
+    mode tcp
+    balance source
+
+    server worker1 dr-worksrv-1.dr-ocpupi.noidapoc.local:443 check
+    server worker2 dr-worksrv-2.dr-ocpupi.noidapoc.local:443 check
+
+############################################################
+#                 DR Ingress HTTP
+############################################################
+
+listen dr-ingress-80
+    bind 10.35.151.217:80
+    mode tcp
+    balance source
+
+    server worker1 dr-worksrv-1.dr-ocpupi.noidapoc.local:80 check
+    server worker2 dr-worksrv-2.dr-ocpupi.noidapoc.local:80 check
+[root@proxyserver ~]#
